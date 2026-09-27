@@ -1,0 +1,18 @@
+{
+  "name": "security-shipping-gates",
+  "owner": {
+    "name": "neilyonglu",
+    "url": "https://github.com/neilyonglu"
+  },
+  "plugins": [
+    {
+      "name": "shipping-gates",
+      "source": "./",
+      "displayName": "Shipping Gates",
+      "description": "Security-focused SKILL.md skills for AI coding agents — vet, implement, and audit before shipping",
+      "version": "1.0.0",
+      "keywords": ["security", "appsec", "skill", "claude-code", "agent-skills"],
+      "category": "security"
+    }
+  ]
+}

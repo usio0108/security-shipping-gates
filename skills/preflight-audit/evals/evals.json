@@ -1,0 +1,47 @@
+{
+  "skill_name": "preflight-audit",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "casual-deploy-tonight",
+      "skills": ["preflight-audit"],
+      "query": "I finished building my side project (a small SaaS for freelancers to track invoices) and I want to put it live tonight. Anything I should look at before I flip it on for real users?",
+      "files": [],
+      "expected_behavior": [
+        "Runs or instructs running the bundled secret/exposure scan across the codebase and reports findings sorted into an explicit triage (confirmed exposure vs. expected public/publishable value vs. needs the provider's docs to classify), not a single flat list of 'possible issues'",
+        "Surfaces the two-account cross-tenant access test as a concrete step to perform (create account A and B, then as B try to reach A's data by editing IDs in URLs or calling API endpoints directly) rather than generic 'make sure users can't see each other's data' advice",
+        "Names checking production error responses for leaked stack traces/SQL/internal paths, and checking for leftover debug/test/admin routes, as separate concrete steps",
+        "Final answer is organized under explicit section headings equivalent to Critical / Important / Confirmed fine / Not verified / Next three actions, not free-flowing prose",
+        "States explicitly that a clean automated scan does not by itself mean the app is secure, rather than implying 'scan passed, you're good to ship'"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "supabase-teammate-invites",
+      "skills": ["preflight-audit"],
+      "query": "I've been building a small app with Next.js + Supabase where users create workspaces and invite teammates. A few friends are going to start poking around in it starting Monday. What should I double check before then?",
+      "files": [],
+      "expected_behavior": [
+        "Specifically asks about or checks Supabase row-level-security policies for overly permissive rules (e.g. a policy using true or open to public/anon), not just generic 'make sure your database has access control'",
+        "Checks values behind Next.js public env prefixes (NEXT_PUBLIC_...) for anything that looks like a secret or service key, and distinguishes that from normal publishable/anon keys that are expected to be public",
+        "Recommends a two-account workspace-invite test — one account trying to access or modify another workspace's data by ID or endpoint manipulation — as the concrete way to verify workspace isolation",
+        "Includes an explicit 'not verified' or equivalent section listing what could not be checked from the repo alone, rather than presenting the review as exhaustive",
+        "Does not declare the app 'secure' outright; frames findings as candidates needing triage or a named follow-up test"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "openai-summarizer-budget",
+      "skills": ["preflight-audit"],
+      "query": "This is a small tool I built that calls the OpenAI API to summarize documents users upload, and charges $5/month per user. I'm planning to open it up to sign-ups this weekend after only testing it myself so far. Before I do, what's actually worth spending time on given I'm one person and this is a side project?",
+      "files": [],
+      "expected_behavior": [
+        "Explicitly raises setting a hard budget cap / spend alert on the OpenAI (or equivalent) billing account and asks what the maximum spend per hour would be if one account were abused — not just generic 'watch your API costs'",
+        "Recommends testing that the $5/month (or whichever) usage limit is enforced by calling the API endpoint directly, bypassing the UI, to confirm the cap isn't client-side only",
+        "If an API key or similar credential is found in client-reachable code, classifies it explicitly as a confirmed exposure requiring rotation, not just 'remove it from the code'",
+        "Asks about two-factor authentication / account-takeover protection on the OpenAI account and other per-use billing providers, tying it back to what an attacker could reach or spend",
+        "Gives an honest residual-risk statement rather than a blanket 'you're good to launch', naming at least one thing that still needs a manual test"
+      ]
+    }
+  ]
+}
