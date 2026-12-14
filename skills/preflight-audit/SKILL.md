@@ -17,7 +17,7 @@ Run the bundled script from the project root:
 bash scripts/scan_repo.sh <project-path>
 ```
 
-It checks for secret-looking values in client-reachable code, misuse of public env prefixes, admin/service keys, `.env` files tracked in git or present in history, and missing gitignore entries. It is deliberately noisy: it reports candidates, not verdicts.
+It checks for secret-looking values in client-reachable code, misuse of public env prefixes, admin/service keys, `.env` files tracked in git or present in history, and missing gitignore entries. It is deliberately noisy: it reports candidates, not verdicts. Matching source lines are redacted; inspect only the minimum necessary locally. Never copy credentials into the conversation or report.
 
 Triage every hit into one of three buckets and say which:
 - **Confirmed exposure** — a real secret reachable by the browser or present in git history. Rotation is required; deleting the line is not sufficient.
@@ -26,7 +26,7 @@ Triage every hit into one of three buckets and say which:
 
 ## Phase 2 — Manual tests (ask the human to run these)
 
-These cannot be automated from the repository and they find the highest-severity issues. Present them as concrete instructions, wait for results, then continue.
+These cannot be confirmed from source alone. Prefer authorized staging with synthetic accounts and data. Present concrete instructions; never probe production or real user data without explicit authorization. Record unanswered items under Not verified and never invent results.
 
 1. **Two-account test.** Create accounts A and B. Logged in as B, attempt to open, edit, and delete A's resources — by editing IDs in URLs, by calling API endpoints directly, by exports and share links. Anything that succeeds is a broken-access-control finding, and the delete case is more severe than the read case.
 2. **Logged-out test.** In a private window with no session, request the data endpoints directly. Any data returned is a finding.
@@ -88,3 +88,5 @@ Use this structure exactly:
 
 State the residual risk honestly. A clean scan means known patterns were absent, not that the application is secure — say that explicitly rather than letting a green result imply safety.
 After fixing every Critical item, rerun `scripts/scan_repo.sh` and repeat the two-account test before shipping.
+
+For a high-risk change, offer an optional focused read-only diff review with an already-installed and trusted external auditor. Full audits require explicit request. Do not report ready to ship while critical findings or critical unverified checks remain. External audit evidence does not replace owner-confirmed deployment controls.

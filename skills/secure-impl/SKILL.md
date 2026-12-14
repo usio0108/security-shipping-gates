@@ -23,7 +23,7 @@ Apply these rules while writing the code. Retrofitting them after launch means r
 
 ## Route to the relevant reference
 
-Read only the file that matches what is being built — the other four don't apply here and just cost context for nothing.
+Read only the references matching the feature's actual trust boundaries. Multiple references may apply: an uploaded document sent to a metered model requires uploads, AI and quota. Load additional references only when relevant.
 
 | Building this | Read |
 |---|---|
@@ -55,3 +55,5 @@ Unverified: <the one thing that still needs a manual test before this is trusted
 A fixed template makes the summary scannable and makes an empty or skipped field obvious — do not paraphrase the field names or drop a field because it seems obvious in context.
 
 If the work touched auth, per-user data, or spending, recommend the `preflight-audit` skill before deploying.
+
+For high-risk changes (authorization, credentials, billing, executable uploads, tool authority, CI/release permissions), offer a focused read-only diff review with an already-installed and trusted external security audit skill. Do not automatically install or launch a full audit. Keep coding, review and owner approval separate.

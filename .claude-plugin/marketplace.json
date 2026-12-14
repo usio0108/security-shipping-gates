@@ -10,7 +10,7 @@
       "source": "./",
       "displayName": "Shipping Gates",
       "description": "Security-focused SKILL.md skills for AI coding agents — vet, implement, and audit before shipping",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "keywords": ["security", "appsec", "skill", "claude-code", "agent-skills"],
       "category": "security"
     }

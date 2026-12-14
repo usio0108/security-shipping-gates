@@ -5,7 +5,7 @@
 This repo is both a plugin and its own marketplace source, via `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`.
 
 ```
-/plugin marketplace add neilyonglu/security-shipping-gates
+/plugin marketplace add usio0108/security-shipping-gates
 /plugin install shipping-gates@security-shipping-gates
 ```
 
@@ -37,13 +37,13 @@ If your tool doesn't support `SKILL.md` yet, you can paste a skill's content int
 [`skills`](https://www.npmjs.com/package/skills) (from [vercel-labs/skills](https://github.com/vercel-labs/skills)) is a package manager for agent skills that supports dozens of AI agents. It clones this repo, finds each `SKILL.md`, and installs into whichever agent directories it detects on your machine — no manual copying.
 
 ```
-npx skills add neilyonglu/security-shipping-gates
+npx skills add usio0108/security-shipping-gates
 ```
 
 Installs into the current project. Add `-g` to install globally instead, so the skills are available in every project:
 
 ```
-npx skills add neilyonglu/security-shipping-gates -g
+npx skills add usio0108/security-shipping-gates -g
 ```
 
 Other flags:
@@ -73,3 +73,7 @@ Requires Node.js (for `npx`). `dep-vetting` and `preflight-audit` bundle shell s
 ## Verifying installation
 
 Restart the session and run `/skills`. If a skill you installed doesn't appear, the common causes are: the file isn't named exactly `SKILL.md`, the folder is nested one level too deep or shallow, or the working directory at startup isn't the project root.
+
+## Optional checks
+
+The package checker needs Node.js for npm or Python 3 for PyPI. The skill inventory scanner requires Python 3. Missing tools mean unverified checks, not a pass. See [audit integration](audit-integration.md) for optional external review.

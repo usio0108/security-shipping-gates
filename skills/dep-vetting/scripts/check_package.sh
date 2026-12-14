@@ -1,139 +1,104 @@
 #!/usr/bin/env bash
-# Check a package's registry record BEFORE installing it.
-# Usage: bash check_package.sh <package-name> [npm|pypi]
-#
-# npm parsing uses node (present wherever npm is); pypi parsing uses python3.
-
+# Public registry metadata only. Never install or execute packages.
 set -uo pipefail
-PKG="${1:-}"
-ECO="${2:-npm}"
+PKG="${1:-}"; ECO="${2:-npm}"; VERSION="${3:-}"
 
-[ -z "$PKG" ] && { echo "usage: bash check_package.sh <package-name> [npm|pypi]"; exit 1; }
-command -v curl >/dev/null || { echo "curl not available"; exit 1; }
-
-echo "=== Checking '$PKG' on $ECO ==="
-
-if [ "$ECO" = "npm" ]; then
-  ENC="$(printf '%s' "$PKG" | sed 's|/|%2F|g')"
-  TMPD="$(mktemp -d)"
-  trap 'rm -rf "$TMPD"' EXIT
-  # Full document (not the abbreviated one) — only it carries .time.created,
-  # and package age is the strongest squat signal available.
-  # 40s: full npm metadata docs can be large for packages with many versions;
-  # generous enough to avoid false "unreachable" reads on a slow connection.
-  curl -sS --max-time 40 "https://registry.npmjs.org/$ENC" -o "$TMPD/meta.json"
-  if [ ! -s "$TMPD/meta.json" ] || grep -q '"Not found"\|"error"' "$TMPD/meta.json"; then
-    echo "RESULT: NOT FOUND on the npm registry."
-    echo ">> A suggested name that does not exist is very likely hallucinated."
-    echo ">> Do NOT install, and do NOT publish anything under this name. Find the real package."
-    exit 2
-  fi
-
-  if command -v node >/dev/null; then
-    NPM_META_DIR="$TMPD" node -e '
-      const fs = require("fs"), d = process.env.NPM_META_DIR;
-      const m = JSON.parse(fs.readFileSync(d + "/meta.json", "utf8"));
-      const versions = Object.keys(m.versions || {});
-      const latest = (m["dist-tags"] || {}).latest || "unknown";
-      const l = (m.versions || {})[latest] || {};
-      const created = (m.time || {}).created || "unknown";
-      const modified = (m.time || {}).modified || "unknown";
-      const repo = (l.repository && (l.repository.url || l.repository)) || "NONE DECLARED";
-      const allScripts = Object.keys(l.scripts || {});
-      // Only these run automatically on `npm install`; lint/test/build do not.
-      const scripts = allScripts.filter(function (s) {
-        return /^(preinstall|install|postinstall|prepare|prepublish)$/.test(s);
-      });
-      const rows = [
-        ["created", created],
-        ["last publish", modified],
-        ["latest version", latest],
-        ["version count", versions.length],
-        ["repository", repo],
-        ["license", l.license || "NONE DECLARED"],
-        ["maintainers", (l.maintainers || []).length],
-        ["description", String(l.description || "NONE").slice(0, 90)],
-        ["install-time scripts", scripts.length ? scripts.join(", ") : "none"],
-      ];
-      for (const [k, v] of rows) console.log(k.padEnd(17) + ": " + v);
-      const ageDays = created !== "unknown"
-        ? Math.floor((Date.now() - new Date(created)) / 86400000) : null;
-      console.log("");
-      // 180 days (~6 months): long enough that a genuinely useful package has
-      // had time to accumulate real downloads and community trust, short
-      // enough to still catch a squat registered ahead of an expected release.
-      if (ageDays !== null && ageDays < 180) console.log(">> WARNING: package is only " + ageDays + " days old.");
-      if (versions.length <= 2) console.log(">> WARNING: very few published versions.");
-      if (repo === "NONE DECLARED") console.log(">> WARNING: no source repository declared - provenance unverifiable.");
-      if (scripts.length)
-        console.log(">> WARNING: runs code at INSTALL time, before you ever import it.");
-    '
-  else
-    echo "(node not available - raw excerpt of latest version metadata)"
-    head -c 600 "$TMPD/meta.json"; echo
-  fi
-
-  echo
-  echo "--- download volume (may be blocked by network policy) ---"
-  # 15s: small JSON endpoint, and this call is best-effort (network policy may
-  # block it) — fail fast rather than stall the whole check on it.
-  DL="$(curl -sS --max-time 15 "https://api.npmjs.org/downloads/point/last-week/$PKG" 2>/dev/null)"
-  if printf '%s' "$DL" | grep -q '"downloads"'; then
-    printf '%s\n' "$DL" | sed 's/.*"downloads":\([0-9]*\).*/last week downloads: \1/'
-  else
-    echo "unavailable here - open https://www.npmjs.com/package/$PKG and check manually"
-  fi
-
-elif [ "$ECO" = "pypi" ]; then
-  # 25s: PyPI's project JSON lists every release and file, so it's larger than
-  # the download-count call above but smaller than npm's full metadata doc.
-  BODY="$(curl -sS --max-time 25 "https://pypi.org/pypi/$PKG/json")"
-  case "$BODY" in
-    ''|*'"message": "Not Found"'*)
-      echo "RESULT: NOT FOUND on PyPI. Very likely a hallucinated name. Do not install."
-      exit 2 ;;
-  esac
-  if command -v python3 >/dev/null; then
-    printf '%s' "$BODY" | python3 -c '
-import json, sys
-d = json.load(sys.stdin)
-i = d.get("info", {})
-rel = d.get("releases", {})
-urls = d.get("urls", [])
-rows = [
-    ("latest version", i.get("version", "unknown")),
-    ("release count",  len(rel)),
-    ("summary",        (i.get("summary") or "NONE")[:90]),
-    ("home page",      i.get("home_page") or i.get("project_url") or "NONE DECLARED"),
-    ("license",        i.get("license") or "NONE DECLARED"),
-    ("author",         i.get("author") or "unknown"),
-    ("latest upload",  urls[0].get("upload_time", "unknown") if urls else "unknown"),
-]
-for k, v in rows:
-    print("{:<17}: {}".format(k, v))
-print()
-if len(rel) <= 2:
-    print(">> WARNING: very few releases.")
-if not (i.get("home_page") or i.get("project_url")):
-    print(">> WARNING: no project URL - provenance unverifiable.")
-'
-  else
-    printf '%s' "$BODY" | head -c 600; echo
-  fi
-else
-  echo "unknown ecosystem: $ECO (use npm or pypi)"; exit 1
+die() { printf '%s\n' "$1" >&2; exit 4; }
+[ "$#" -le 3 ] && [ -n "$PKG" ] || die 'usage: check_package.sh <package-name> [npm|pypi] [exact-version]'
+command -v curl >/dev/null || die 'curl missing; unverified'
+case "$ECO" in
+ npm)
+  [[ "$PKG" =~ ^(@[a-zA-Z0-9][a-zA-Z0-9._-]*/)?[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || die 'invalid npm name'
+  command -v node >/dev/null || die 'node missing; unverified'
+  URL="https://registry.npmjs.org/$(printf '%s' "$PKG" | sed 's|/|%2F|g')" ;;
+ pypi)
+  [[ "$PKG" =~ ^[a-zA-Z0-9]([a-zA-Z0-9._-]*[a-zA-Z0-9])?$ ]] || die 'invalid PyPI name'
+  command -v python3 >/dev/null || die 'python3 missing; unverified'
+  URL="https://pypi.org/pypi/$PKG/json" ;;
+ *) die 'unsupported ecosystem' ;;
+esac
+if [ -n "$VERSION" ]; then
+ [[ "$VERSION" =~ ^[0-9][a-zA-Z0-9.+_!-]*$ ]] || die 'supply an exact version, not a range or tag'
 fi
-
-cat <<'EOF'
-
---- triage ---
-STOP and ask the user if any of these hold:
-  * package does not exist                  -> the name was invented; find the real one
-  * created recently but claims maturity    -> possible squat
-  * download volume implausibly low         -> possible squat
-  * no repository, no license, lone author  -> unverifiable provenance
-  * name is one character/hyphen away from a popular package -> typosquat
-  * runs preinstall/postinstall with no native build step    -> executes on install
-
-Install scripts run BEFORE the package is ever imported. Verify first, install second.
-EOF
+TMPD="$(mktemp -d)" || die 'cannot create temp directory'
+trap 'rm -rf "$TMPD"' EXIT
+HTTP="$(curl -sS --max-time 40 --output "$TMPD/meta.json" --write-out '%{http_code}' "$URL")" || die 'registry network failure; unverified'
+case "$HTTP" in
+ 200) ;;
+ 404) echo 'NOT FOUND on registry; do not install'; exit 2 ;;
+ *) die "registry HTTP $HTTP; unverified" ;;
+esac
+if [ "$ECO" = npm ]; then
+ node - "$TMPD/meta.json" "$VERSION" <<'NODE'
+const fs = require("fs");
+try {
+ const m = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+ if (!m.name || !m.versions || !m["dist-tags"]?.latest) throw Error();
+ const version = process.argv[3] || m["dist-tags"].latest;
+ if (!Object.prototype.hasOwnProperty.call(m.versions, version)) { console.log("Exact version not found"); process.exit(2); }
+ const v = m.versions[version];
+ const age = (Date.now() - Date.parse(m.time?.created)) / 86400000;
+ const repo = typeof v.repository === "string" ? v.repository : v.repository?.url;
+ const scripts = Object.keys(v.scripts || {}).filter(s => /^(preinstall|install|postinstall|prepare|prepublish)$/.test(s));
+ const count = Array.isArray(m.maintainers) ? m.maintainers.length : null;
+ const warn = [];
+ if (!Number.isFinite(age) || age < 180) warn.push("young or unknown package age");
+ if (Object.keys(m.versions).length <= 2) warn.push("few releases");
+ if (!repo || !v.license || count === null || count <= 1) warn.push("limited or unverified provenance");
+ if (scripts.length) warn.push("install-time scripts present");
+ if (v.deprecated) warn.push("deprecated release");
+ const rows = {"checked version":version,"latest version":m["dist-tags"].latest,"created":m.time?.created,"version published":m.time?.[version],"version count":Object.keys(m.versions).length,"repository (unverified)":repo,"license":v.license,"maintainers":count,"install-time scripts":scripts.join(", ")||"none declared","integrity":v.dist?.integrity};
+ for (const [k,val] of Object.entries(rows)) console.log(k+": "+String(val??"unknown").replace(/[\x00-\x1f\x7f]/g," ").slice(0,200));
+ for (const w of warn) console.log("WARNING: "+w);
+ process.exit(warn.length?3:0);
+} catch { console.error("Invalid npm metadata; unverified"); process.exit(4); }
+NODE
+ RC=$?
+ case "$RC" in 0|3) ;; 2) exit 2 ;; *) exit 4 ;; esac
+ DL_HTTP="$(curl -sS --max-time 15 --output "$TMPD/download.json" --write-out '%{http_code}' "https://api.npmjs.org/downloads/point/last-week/$PKG" 2>/dev/null)" || DL_HTTP=unavailable
+ if [ "$DL_HTTP" = 200 ]; then
+  node - "$TMPD/download.json" <<'NODE'
+try {
+ const n=JSON.parse(require("fs").readFileSync(process.argv[2],"utf8")).downloads;
+ if(!Number.isSafeInteger(n)||n<0)throw Error();
+ console.log("last week downloads: "+n);
+} catch { console.log("download volume unverified"); process.exit(3); }
+NODE
+  [ "$?" = 0 ] || RC=3
+ else
+  echo 'download volume unverified'; RC=3
+ fi
+else
+ python3 - "$TMPD/meta.json" "$VERSION" <<'PY'
+import datetime, json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        d=json.load(f)
+    i, rel=d["info"],d["releases"]
+    version=sys.argv[2] or i["version"]
+    if not rel.get(version):
+        print("Exact version not found or no release files")
+        sys.exit(2)
+    times=[datetime.datetime.fromisoformat(f["upload_time_iso_8601"].replace("Z","+00:00")) for files in rel.values() for f in files if f.get("upload_time_iso_8601")]
+    age=(datetime.datetime.now(datetime.timezone.utc)-min(times)).days if times else None
+    urls=i.get("project_urls") or {}
+    source=urls.get("Source") or urls.get("Repository") or i.get("home_page")
+    warnings=[]
+    if age is None or age<180: warnings.append("young or unknown package age")
+    if len(rel)<=2 or not source: warnings.append("limited provenance")
+    if all(f.get("yanked") for f in rel[version]): warnings.append("yanked release")
+    if any(f.get("packagetype")=="sdist" for f in rel[version]): warnings.append("source distribution; review build hooks")
+    for k,v in {"checked version":version,"latest version":i["version"],"release count":len(rel),"age days":age,"project source (current metadata)":source,"release file count":len(rel[version])}.items():
+        print(k+": "+"".join(c if c.isprintable() else " " for c in str(v))[:200])
+    for w in warnings: print("WARNING: "+w)
+    print("PyPI download volume and build code not verified.")
+    sys.exit(3 if warnings else 0)
+except Exception:
+    print("Invalid PyPI metadata; unverified",file=sys.stderr)
+    sys.exit(4)
+PY
+ RC=$?
+ case "$RC" in 0|3) ;; 2) exit 2 ;; *) exit 4 ;; esac
+fi
+echo 'Metadata is not approval. Verify publisher, look-alike names, exact artifact, hooks and dependencies before installation.'
+exit "$RC"

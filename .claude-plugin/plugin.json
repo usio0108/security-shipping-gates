@@ -1,12 +1,12 @@
 {
   "name": "shipping-gates",
   "description": "Security-focused SKILL.md skills for AI coding agents — vet, implement, and audit before shipping",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": {
     "name": "neilyonglu",
     "url": "https://github.com/neilyonglu"
   },
-  "homepage": "https://github.com/neilyonglu/security-shipping-gates",
-  "repository": "https://github.com/neilyonglu/security-shipping-gates",
+  "homepage": "https://github.com/usio0108/security-shipping-gates",
+  "repository": "https://github.com/usio0108/security-shipping-gates",
   "license": "MIT"
 }

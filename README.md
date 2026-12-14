@@ -20,6 +20,12 @@ If a new skill doesn't correspond to one of these gates — even if it's securit
 - **[secure-impl](skills/secure-impl/SKILL.md)** — five security-by-default rules applied while writing code, plus routed references for uploads, auth/authz, secrets, cost/quota, and AI/agent features.
 - **[preflight-audit](skills/preflight-audit/SKILL.md)** — automated secret/exposure scan plus a manual test checklist (cross-account access, logged-out access, error leakage, spend caps, 2FA) to run before deploying.
 
+## Optional audit engine
+
+For a high-risk code change, offer a focused review with an already-installed and trusted [Cloudflare security-audit-skill](https://github.com/cloudflare/security-audit-skill). Full audits require an explicit request. See [audit integration](docs/audit-integration.md).
+
+These are **soft gates** enforced by agent instructions, not a sandbox or mandatory CI policy. Script success is evidence, not installation approval or proof of security.
+
 ## Install
 
 See [docs/installing.md](docs/installing.md).
@@ -27,16 +33,20 @@ See [docs/installing.md](docs/installing.md).
 Install for Claude Code, Cursor, Codex, Gemini CLI, and many other agents via the [`skills` CLI](https://www.npmjs.com/package/skills):
 
 ```
-npx skills add neilyonglu/security-shipping-gates       # this project only
-npx skills add neilyonglu/security-shipping-gates -g    # all projects
+npx skills add usio0108/security-shipping-gates       # this project only
+npx skills add usio0108/security-shipping-gates -g    # all projects
 ```
 
 Or, for Claude Code specifically, via the plugin marketplace:
 
 ```
-/plugin marketplace add neilyonglu/security-shipping-gates
+/plugin marketplace add usio0108/security-shipping-gates
 /plugin install shipping-gates@security-shipping-gates
 ```
+
+## Version and tests
+
+Current version: **1.1.0**. See [CHANGELOG.md](CHANGELOG.md). Run offline regression checks with `bash tests/regression.sh`.
 
 ## License
 
